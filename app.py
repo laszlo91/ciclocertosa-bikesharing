@@ -392,7 +392,7 @@ if step == "landing":
             )
 
     # Pulsante Area Admin — os.getenv usato direttamente per evitare cache stale del modulo config
-    _admin_url = html.escape(os.getenv("ADMIN_URL", "http://localhost:8001/docs#/"), quote=True)
+    _admin_url = html.escape(os.getenv("ADMIN_URL", "http://localhost:8001/ui"), quote=True)
     st.markdown(
         f'<div class="admin-link-wrap">'
         f'<a href="{_admin_url}" target="_blank" class="admin-link">Area Admin</a>'

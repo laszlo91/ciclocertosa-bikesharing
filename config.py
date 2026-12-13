@@ -24,4 +24,4 @@ SMTP_FROM: str = os.getenv("SMTP_FROM", "")
 SMTP_CONFIGURED: bool = all([SMTP_HOST, SMTP_USER, SMTP_PASSWORD, SMTP_FROM])
 
 # URL del pannello admin
-ADMIN_URL: str = os.getenv("ADMIN_URL", "http://localhost:8001/docs#/")
+ADMIN_URL: str = os.getenv("ADMIN_URL", "http://localhost:8001/ui")

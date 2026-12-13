@@ -65,38 +65,22 @@ SMTP_PASSWORD=la-tua-password
 SMTP_FROM=tuo@indirizzo.email
 
 # URL pannello admin (da aggiornare in produzione)
-ADMIN_URL=http://localhost:8001/docs#/
+ADMIN_URL=http://localhost:8001/ui
 ```
 
 ### 5. Configura le credenziali admin
 
-Crea prima la directory `secrets/` (non tracciata da git):
+Le credenziali del pannello admin stanno in `secrets/admin-credentials.env` (già in `.gitignore`). Il file contiene solo l'**hash** delle password, mai la password in chiaro. Non va modificato a mano: si gestisce con `manage_admins.py`.
 
 ```bash
-# Linux / macOS
-mkdir -p secrets
-
-# Windows
-New-Item -ItemType Directory -Force -Path secrets
+python manage_admins.py set nomeutente      # aggiunge un admin o ne cambia la password (minimo 12 caratteri)
+python manage_admins.py remove nomeutente   # rimuove un admin
+python manage_admins.py list                # elenca gli admin
 ```
 
-Poi crea il file `secrets/admin-credentials.env` (è già in `.gitignore`). Puoi partire dal template qui sotto — sostituisci username e password con valori sicuri:
+Puoi avere quanti admin vuoi, almeno uno. Le modifiche hanno effetto al **riavvio** del pannello admin.
 
-```dotenv
-# File NON da committare. Contiene le credenziali HTTP Basic Auth del pannello admin.
-# Ruotare le password periodicamente.
-
-ADMIN_USER_1=admin_nomeutente
-ADMIN_PASS_1=password-sicura-1
-
-ADMIN_USER_2=admin_nomeutente2
-ADMIN_PASS_2=password-sicura-2
-
-ADMIN_USER_3=admin_nomeutente3
-ADMIN_PASS_3=password-sicura-3
-```
-
-> **Nota:** sono supportati esattamente 3 utenti admin (`_1`, `_2`, `_3`). Tutti e tre devono essere compilati.
+> **Aggiornamento da una versione precedente:** se il file usa ancora il vecchio formato `ADMIN_USER_n` / `ADMIN_PASS_n` con le password in chiaro, il pannello non si avvia. Convertilo una volta con `python manage_admins.py migrate`: crea una copia `admin-credentials.env.bak`, che contiene ancora le password in chiaro e va cancellata dopo aver verificato l'accesso.
 
 ### 6. Aggiungi il logo (facoltativo)
 
@@ -124,14 +108,16 @@ uvicorn admin:app --port 8001 --reload
 
 > `--reload` abilita il ricaricamento automatico ad ogni modifica del codice. **Rimuoverlo in produzione.**
 
-Lo Swagger UI sarà disponibile su [http://localhost:8001/docs](http://localhost:8001/docs).  
-L'accesso richiede HTTP Basic Auth con le credenziali configurate in `secrets/admin-credentials.env`.
+Il pannello admin è su [http://localhost:8001/ui](http://localhost:8001/ui): elenco bici, cambio stato e codice, aggiunta (con foto facoltativa), rimozione e ultime prenotazioni. Il layout è responsive e si usa allo stesso modo da PC e da smartphone.
+Si accede con un modulo di login (pulsante "Esci" per uscire); la sessione dura 12 ore e si chiude anche al riavvio di uvicorn.
+Lo Swagger UI sulle API JSON resta disponibile su [http://localhost:8001/docs](http://localhost:8001/docs), con HTTP Basic Auth (pulsante "Authorize").
+In entrambi i casi le credenziali sono quelle configurate in `secrets/admin-credentials.env`.
 
 > **Nota:** il database viene inizializzato dal frontend Streamlit all'avvio (`db.init_db()`). Avviare prima `streamlit run app.py` per creare il database; il pannello admin presuppone che esista già.
 
 ### Aggiunta della prima bici
 
-Dopo l'avvio, apri il pannello admin, autenticati e usa l'endpoint `POST /bikes` per aggiungere almeno una bicicletta prima di testare il wizard.
+Dopo l'avvio, apri il pannello admin (`/ui`), autenticati e usa il modulo "Aggiungi bici" (oppure `POST /bikes` da Swagger) per aggiungere almeno una bicicletta prima di testare il wizard.
 
 ---
 
@@ -165,6 +151,8 @@ python scheduler.py
 bikesharing/
 ├── app.py                  # Frontend Streamlit (wizard prenotazione)
 ├── admin.py                # Pannello admin FastAPI (Swagger + HTTP Basic Auth)
+├── admin_auth.py           # Hash e verifica password admin
+├── manage_admins.py        # CLI per aggiungere/rimuovere admin e cambiare password
 ├── db.py                   # Layer di accesso dati SQLite
 ├── config.py               # Caricamento configurazione da .env
 ├── email_service.py        # Invio email OTP
@@ -177,7 +165,7 @@ bikesharing/
 ├── assets/
 │   └── logo.png            # Logo associazione (da aggiungere manualmente)
 └── secrets/
-    └── admin-credentials.env  # Credenziali admin (NON in git)
+    └── admin-credentials.env  # Hash delle password admin (NON in git)
 ```
 
 ---
@@ -185,5 +173,7 @@ bikesharing/
 ## Note di sicurezza
 
 - I file `.env` e `secrets/admin-credentials.env` sono esclusi dal repository via `.gitignore`. Non committarli mai.
-- Le credenziali admin vengono confrontate con `secrets.compare_digest` per prevenire timing attacks.
-- Ruotare le password admin periodicamente.
+- Le password admin sono salvate come hash scrypt e verificate con `secrets.compare_digest`. Il tempo di risposta non cambia tra utente esistente e inesistente.
+- I tentativi di accesso falliti vengono scritti nel log di uvicorn con nome utente e IP.
+- In produzione esporre il pannello admin **solo in HTTPS** (per esempio dietro un reverse proxy): con HTTP Basic Auth su HTTP la password viaggia leggibile a ogni richiesta.
+- Ruotare le password admin periodicamente con `python manage_admins.py set <utente>`.
